@@ -1,0 +1,19 @@
+# Strategic Punisher -- core dependencies
+# Install with:  pip install -r requirements.txt
+jax>=0.4
+jaxlib>=0.4
+numpy>=1.24
+pandas>=2.0
+matplotlib>=3.7
+scipy>=1.10
+PyYAML>=6.0
+
+# -----------------------------------------------------------------------------
+# Optional GPU support (NVIDIA / CUDA 12). Uncomment and install separately if
+# you have a CUDA-capable GPU and want to run with `--device gpu`:
+#
+#   pip install "jax[cuda12]"
+#
+# The code runs on CPU by default and falls back to CPU automatically when no
+# GPU is available.
+# -----------------------------------------------------------------------------

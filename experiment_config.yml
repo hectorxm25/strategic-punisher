@@ -1,0 +1,315 @@
+# =============================================================================
+# Strategic Punisher -- Experiment Configuration (boilerplate)
+# =============================================================================
+#
+# This file is consumed by `experiments.py`, which writes one CSV per
+# experiment into `results_dir`.
+#
+# -----------------------------------------------------------------------------
+# Schema reference
+# -----------------------------------------------------------------------------
+# model:
+#   grid_size:   grid points per trait axis (higher = smoother, slower)
+#   beta_naive:  observer's assumed rationality of the authority
+# random_seed:   integer (or null) -- only affects any random sampling
+# results_dir:   where CSVs are written (relative to this file)
+#
+# Each item under `experiments:` is one CSV and has:
+#   name:        output file name (without .csv) AND experiment id
+#   model:       (optional) per-experiment override of grid_size / beta_naive
+#   axes:        list of 1 or 2 axes; each {name, values}
+#                  values: a list, OR {start, stop, num} (linspace)
+#                  Two axes => the cartesian product is computed (e.g. heatmap)
+#   priors_in / priors_out:  per-trait (w/b/j) prior "schedules", each one of:
+#                  uniform                                  -> Beta(1,1)
+#                  {beta: [a, b]}                           -> fixed Beta params
+#                  {mean: {value, concentration}}           -> mean param.
+#                  {mean_linear: {base, slope, concentration, on}}
+#                                                           -> mean = base + slope*x
+#                  {mean_interp: {start, end, concentration, on}}
+#                                                           -> mean = (1-x)*start + x*end
+#                  `on` selects which axis x comes from (default: first axis).
+#   true_state:  authority's true {w, b, j}; each a number, "sweep", or
+#                  {sweep: <axis>} to bind to an axis value.
+#   weights:     {preset: naive|reputation|communicative, overrides: {...}}
+#                  override values may be numbers, "sweep", or {sweep: <axis>}.
+#   measures:    list, any of:
+#                  action_probs
+#                  utility_components
+#                  audience_beliefs        (opts: dims:[w,b,j], actions:[...],
+#                                                  include_std: bool)
+#                  w1_distances            (opts: actions:[...])
+#   metadata:    (optional) constant columns added to every row.
+# =============================================================================
+
+model:
+  grid_size: 200
+  beta_naive: 10.0
+
+random_seed: 42
+results_dir: results
+
+experiments:
+
+  # ---------------------------------------------------------------------------
+  # 1. Action probabilities vs the authority's wrongness belief.
+  #    (Reproduces the "polarized motives" probability sweep.) A reputation
+  #    agent faces an in-group that trusts it and a distrustful, anti-bias
+  #    out-group; we sweep the authority's true W belief.
+  # ---------------------------------------------------------------------------
+  - name: action_probs_vs_authority_w
+    axes:
+      - name: auth_w
+        values: {start: 0.0, stop: 1.0, num: 100}
+    priors_in:
+      w: uniform
+      b: {mean: {value: 0.5, concentration: 20}}
+      j: {mean: {value: 0.9, concentration: 20}}
+    priors_out:
+      w: uniform
+      b: {mean: {value: 0.1, concentration: 20}}   # anti-bias out-group
+      j: {mean: {value: 0.1, concentration: 20}}
+    true_state:
+      w: sweep
+      b: -0.4
+      j: 0.9
+    weights:
+      preset: reputation
+    measures:
+      - action_probs
+    metadata:
+      society: "Polarized Motives (Anti-Bias)"
+
+  # ---------------------------------------------------------------------------
+  # 2. Reputational utility vs WRONGNESS polarization.
+  #    Audiences disagree about W: in-group mean = 0.5 + 0.45*p, out-group
+  #    mean = 0.5 - 0.45*p. u_rep is independent of the authority's true state,
+  #    so it is fixed to neutral dummy values.
+  # ---------------------------------------------------------------------------
+  - name: u_rep_wrongness_polarization
+    axes:
+      - name: polarization_level
+        values: {start: 0.0, stop: 1.0, num: 100}
+    priors_in:
+      w: {mean_linear: {base: 0.5, slope: 0.45, concentration: 20}}
+      b: uniform
+      j: uniform
+    priors_out:
+      w: {mean_linear: {base: 0.5, slope: -0.45, concentration: 20}}
+      b: uniform
+      j: uniform
+    true_state: {w: 0.5, b: 0.0, j: 0.5}
+    weights:
+      preset: reputation   # justice + impartiality weights = 2 for both groups
+    measures:
+      - utility_components
+    metadata:
+      society: "Wrongness Polarization"
+
+  # ---------------------------------------------------------------------------
+  # 3. Reputational utility vs TRUST polarization (anti-bias out-group).
+  #    In-group is trusting (high J, neutral B). As distrust rises, the
+  #    out-group's J belief interpolates 0.9 -> 0.1 and its B belief 0.5 -> 0.1
+  #    (anti-target). Both groups share a uniform W prior.
+  # ---------------------------------------------------------------------------
+  - name: u_rep_trust_polarization_anti_bias
+    axes:
+      - name: distrust_level
+        values: {start: 0.0, stop: 1.0, num: 100}
+    priors_in:
+      w: uniform
+      b: {mean: {value: 0.5, concentration: 20}}
+      j: {mean: {value: 0.9, concentration: 20}}
+    priors_out:
+      w: uniform
+      b: {mean_interp: {start: 0.5, end: 0.1, concentration: 20}}
+      j: {mean_interp: {start: 0.9, end: 0.1, concentration: 20}}
+    true_state: {w: 0.5, b: -0.4, j: 0.5}
+    weights:
+      preset: reputation
+    measures:
+      - utility_components
+    metadata:
+      society: "Trust Polarization (Anti-Bias)"
+
+  # ---------------------------------------------------------------------------
+  # 4. Reputational utility vs TRUST polarization (pro-bias out-group).
+  #    Same as above, but the out-group's B belief interpolates 0.5 -> 0.9
+  #    (pro-target).
+  # ---------------------------------------------------------------------------
+  - name: u_rep_trust_polarization_pro_bias
+    axes:
+      - name: distrust_level
+        values: {start: 0.0, stop: 1.0, num: 100}
+    priors_in:
+      w: uniform
+      b: {mean: {value: 0.5, concentration: 20}}
+      j: {mean: {value: 0.9, concentration: 20}}
+    priors_out:
+      w: uniform
+      b: {mean_interp: {start: 0.5, end: 0.9, concentration: 20}}
+      j: {mean_interp: {start: 0.9, end: 0.1, concentration: 20}}
+    true_state: {w: 0.5, b: 0.4, j: 0.5}
+    weights:
+      preset: reputation
+    measures:
+      - utility_components
+    metadata:
+      society: "Trust Polarization (Pro-Bias)"
+
+  # ---------------------------------------------------------------------------
+  # 5. Communicative utility vs the authority's W belief, at a fixed wrongness
+  #    polarization of 0.5 (in-group W mean 0.725, out-group W mean 0.275).
+  # ---------------------------------------------------------------------------
+  - name: u_comm_vs_w
+    axes:
+      - name: auth_w
+        values: {start: 0.0, stop: 1.0, num: 100}
+    priors_in:
+      w: {mean: {value: 0.725, concentration: 20}}
+      b: uniform
+      j: uniform
+    priors_out:
+      w: {mean: {value: 0.275, concentration: 20}}
+      b: uniform
+      j: uniform
+    true_state:
+      w: sweep
+      b: 0.0
+      j: 0.5
+    weights:
+      preset: communicative
+    measures:
+      - utility_components
+    metadata:
+      society: "Wrongness Polarization"
+
+  # ---------------------------------------------------------------------------
+  # 6. Communicative utility vs wrongness polarization, at fixed authority
+  #    W = 0.5.
+  # ---------------------------------------------------------------------------
+  - name: u_comm_vs_polarization
+    axes:
+      - name: polarization_level
+        values: {start: 0.0, stop: 1.0, num: 100}
+    priors_in:
+      w: {mean_linear: {base: 0.5, slope: 0.45, concentration: 20}}
+      b: uniform
+      j: uniform
+    priors_out:
+      w: {mean_linear: {base: 0.5, slope: -0.45, concentration: 20}}
+      b: uniform
+      j: uniform
+    true_state: {w: 0.5, b: 0.0, j: 0.5}
+    weights:
+      preset: communicative
+    measures:
+      - utility_components
+    metadata:
+      society: "Wrongness Polarization"
+
+  # ---------------------------------------------------------------------------
+  # 7. Posterior justice belief E[J] for in/out groups after None / Mild,
+  #    vs wrongness polarization. (Observer-only; weights are irrelevant.)
+  # ---------------------------------------------------------------------------
+  - name: justice_beliefs_wrongness_polarization
+    axes:
+      - name: polarization_level
+        values: {start: 0.0, stop: 1.0, num: 100}
+    priors_in:
+      w: {mean_linear: {base: 0.5, slope: 0.45, concentration: 20}}
+      b: uniform
+      j: uniform
+    priors_out:
+      w: {mean_linear: {base: 0.5, slope: -0.45, concentration: 20}}
+      b: uniform
+      j: uniform
+    weights:
+      preset: naive
+    measures:
+      - audience_beliefs:
+          dims: [j]
+          actions: [none, mild]
+    metadata:
+      society: "Wrongness Polarization"
+
+  # ---------------------------------------------------------------------------
+  # 8. Posterior bias belief E[B] for in/out groups after None / Mild / Harsh,
+  #    vs trust polarization (anti-bias), with a shared W belief of 0.5
+  #    (concentration 6).
+  # ---------------------------------------------------------------------------
+  - name: bias_beliefs_trust_anti_bias
+    axes:
+      - name: distrust_level
+        values: {start: 0.0, stop: 1.0, num: 100}
+    priors_in:
+      w: {mean: {value: 0.5, concentration: 6}}
+      b: {mean: {value: 0.5, concentration: 20}}
+      j: {mean: {value: 0.9, concentration: 20}}
+    priors_out:
+      w: {mean: {value: 0.5, concentration: 6}}
+      b: {mean_interp: {start: 0.5, end: 0.1, concentration: 20}}
+      j: {mean_interp: {start: 0.9, end: 0.1, concentration: 20}}
+    weights:
+      preset: naive
+    measures:
+      - audience_beliefs:
+          dims: [b]
+          actions: [none, mild, harsh]
+    metadata:
+      society: "Trust Polarization (Anti-Bias)"
+
+  # ---------------------------------------------------------------------------
+  # 9. Per-group Wasserstein-1 distances (audience W belief vs the authority's
+  #    true W) for each action, vs wrongness polarization, at authority W = 0.5.
+  # ---------------------------------------------------------------------------
+  - name: w1_distances_vs_polarization
+    axes:
+      - name: polarization_level
+        values: {start: 0.0, stop: 1.0, num: 100}
+    priors_in:
+      w: {mean_linear: {base: 0.5, slope: 0.45, concentration: 20}}
+      b: uniform
+      j: uniform
+    priors_out:
+      w: {mean_linear: {base: 0.5, slope: -0.45, concentration: 20}}
+      b: uniform
+      j: uniform
+    true_state: {w: 0.5, b: 0.0, j: 0.5}
+    weights:
+      preset: naive
+    measures:
+      - w1_distances
+    metadata:
+      society: "Wrongness Polarization"
+
+  # ---------------------------------------------------------------------------
+  # 10. Two-axis (heatmap) example: communicative utility over a grid of
+  #     authority W values x wrongness polarization levels.
+  # ---------------------------------------------------------------------------
+  - name: u_comm_heatmap_wrongness
+    axes:
+      - name: auth_w
+        values: [0.1, 0.4, 0.5, 0.6, 0.9]
+      - name: polarization_level
+        values: {start: 0.0, stop: 1.0, num: 20}
+    priors_in:
+      w: {mean_linear: {base: 0.5, slope: 0.45, concentration: 20, on: polarization_level}}
+      b: uniform
+      j: uniform
+    priors_out:
+      w: {mean_linear: {base: 0.5, slope: -0.45, concentration: 20, on: polarization_level}}
+      b: uniform
+      j: uniform
+    true_state:
+      w: {sweep: auth_w}
+      b: 0.0
+      j: 0.5
+    weights:
+      preset: communicative
+    measures:
+      - utility_components
+    metadata:
+      society: "Wrongness Polarization"
+
+# ADD NEW EXPERIMENTS HERE FOLLOWING THE STRUCTURE ABOVE

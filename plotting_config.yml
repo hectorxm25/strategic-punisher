@@ -1,0 +1,209 @@
+# =============================================================================
+# Strategic Punisher -- Plotting Configuration (boilerplate)
+# =============================================================================
+#
+# This file is consumed by `plot_results.py`, which reads the CSVs produced by
+# `experiments.py` (from `input_dir`) and writes one PNG per plot entry into
+# `output_dir`. Only single-panel plots are produced.
+#
+# -----------------------------------------------------------------------------
+# Schema reference
+# -----------------------------------------------------------------------------
+# input_dir:   directory containing the CSVs (relative to this file)
+# output_dir:  directory for the PNGs; the run is "named" by this directory
+# defaults:    styling overrides merged over the built-in defaults:
+#                figsize, dpi, *_fontsize, linewidth, ylim_margin,
+#                linestyles: {harsh, mild, none}
+#                colors:     {in, out, rep, comm, harsh, mild, none, ...}
+#
+# plots:       list of single-panel plots. Common keys: x, xlabel, ylabel,
+#              title, legend, legend_loc, ylim, output.
+#
+#   type: line
+#     series: list of {column, label, color, linestyle, linewidth}
+#       `color` may be a palette key (in/out/rep/comm/...) or any literal color.
+#       `linestyle` may be an action key (harsh/mild/none) or any literal style.
+#     shared_group:  (optional) share a y-axis with other plots in the group.
+#     hline:         (optional) draw a horizontal reference line at this y.
+#
+#   type: heatmap
+#     style: hue_lines  -> needs x, hue, value (one line per hue value)
+#     style: imshow     -> needs x, y, value (2-D color map); cmap, cbar_label
+# =============================================================================
+
+input_dir: results
+output_dir: figures/boilerplate
+
+defaults:
+  figsize: [8, 6]
+  dpi: 150
+  linestyles: {harsh: '-', mild: '--', none: ':'}
+  colors:
+    in: blue
+    out: red
+    rep: blue
+    comm: red
+    harsh: black
+    mild: gray
+    none: dimgray
+
+plots:
+
+  # 1. Action probabilities vs authority W.
+  - type: line
+    csv: action_probs_vs_authority_w.csv
+    x: auth_w
+    xlabel: "Authority's Belief (W)"
+    ylabel: "P(Action)"
+    title: "Action Probabilities vs Authority W"
+    ylim: [-0.05, 1.05]
+    series:
+      - {column: prob_harsh, label: "Harsh", color: harsh, linestyle: harsh}
+      - {column: prob_mild, label: "Mild", color: mild, linestyle: mild}
+      - {column: prob_none, label: "None", color: none, linestyle: none}
+    output: action_probs_vs_authority_w.png
+
+  # 2. Reputational utility vs wrongness polarization.
+  - type: line
+    csv: u_rep_wrongness_polarization.csv
+    x: polarization_level
+    xlabel: "Polarization Level"
+    ylabel: "Reputational Utility"
+    title: "Wrongness Polarization (Reputation Agent)"
+    shared_group: u_rep_wrongness
+    series:
+      - {column: u_rep_harsh, label: "Harsh", color: rep, linestyle: harsh}
+      - {column: u_rep_mild, label: "Mild", color: rep, linestyle: mild}
+      - {column: u_rep_none, label: "None", color: rep, linestyle: none}
+    output: u_rep_wrongness_polarization.png
+
+  # 3. Reputational utility vs trust polarization (anti-bias).
+  - type: line
+    csv: u_rep_trust_polarization_anti_bias.csv
+    x: distrust_level
+    xlabel: "Distrust Level"
+    ylabel: "Reputational Utility"
+    title: "Trust Polarization (Anti-Bias)"
+    shared_group: u_rep_trust
+    series:
+      - {column: u_rep_harsh, label: "Harsh", color: rep, linestyle: harsh}
+      - {column: u_rep_mild, label: "Mild", color: rep, linestyle: mild}
+      - {column: u_rep_none, label: "None", color: rep, linestyle: none}
+    output: u_rep_trust_polarization_anti_bias.png
+
+  # 4. Reputational utility vs trust polarization (pro-bias).
+  - type: line
+    csv: u_rep_trust_polarization_pro_bias.csv
+    x: distrust_level
+    xlabel: "Distrust Level"
+    ylabel: "Reputational Utility"
+    title: "Trust Polarization (Pro-Bias)"
+    shared_group: u_rep_trust
+    series:
+      - {column: u_rep_harsh, label: "Harsh", color: rep, linestyle: harsh}
+      - {column: u_rep_mild, label: "Mild", color: rep, linestyle: mild}
+      - {column: u_rep_none, label: "None", color: rep, linestyle: none}
+    output: u_rep_trust_polarization_pro_bias.png
+
+  # 5. Communicative utility vs authority W.
+  - type: line
+    csv: u_comm_vs_w.csv
+    x: auth_w
+    xlabel: "Authority's Belief (W)"
+    ylabel: "Communicative Utility"
+    title: "U_comm vs W (Wrongness Polarization)"
+    series:
+      - {column: u_comm_harsh, label: "Harsh", color: comm, linestyle: harsh}
+      - {column: u_comm_mild, label: "Mild", color: comm, linestyle: mild}
+      - {column: u_comm_none, label: "None", color: comm, linestyle: none}
+    output: u_comm_vs_w.png
+
+  # 6. Communicative utility vs wrongness polarization.
+  - type: line
+    csv: u_comm_vs_polarization.csv
+    x: polarization_level
+    xlabel: "Polarization Level"
+    ylabel: "Communicative Utility"
+    title: "U_comm vs Polarization (W=0.5)"
+    series:
+      - {column: u_comm_harsh, label: "Harsh", color: comm, linestyle: harsh}
+      - {column: u_comm_mild, label: "Mild", color: comm, linestyle: mild}
+      - {column: u_comm_none, label: "None", color: comm, linestyle: none}
+    output: u_comm_vs_polarization.png
+
+  # 7. Posterior justice belief E[J] after None / Mild, by group.
+  - type: line
+    csv: justice_beliefs_wrongness_polarization.csv
+    x: polarization_level
+    xlabel: "Polarization Level"
+    ylabel: "Posterior E[J]"
+    title: "Justice Beliefs (Wrongness Polarization)"
+    series:
+      - {column: e_j_in_mild, label: "In-group Mild", color: in, linestyle: mild}
+      - {column: e_j_in_none, label: "In-group None", color: in, linestyle: none}
+      - {column: e_j_out_mild, label: "Out-group Mild", color: out, linestyle: mild}
+      - {column: e_j_out_none, label: "Out-group None", color: out, linestyle: none}
+    output: justice_beliefs_wrongness_polarization.png
+
+  # 8. Posterior bias belief E[B] after None / Mild / Harsh, by group.
+  - type: line
+    csv: bias_beliefs_trust_anti_bias.csv
+    x: distrust_level
+    xlabel: "Distrust Level"
+    ylabel: "Posterior E[B]"
+    title: "Bias Beliefs (Trust Polarization, Anti-Bias)"
+    hline: 0.0
+    series:
+      - {column: e_b_in_harsh, label: "In-group Harsh", color: in, linestyle: harsh}
+      - {column: e_b_in_mild, label: "In-group Mild", color: in, linestyle: mild}
+      - {column: e_b_in_none, label: "In-group None", color: in, linestyle: none}
+      - {column: e_b_out_harsh, label: "Out-group Harsh", color: out, linestyle: harsh}
+      - {column: e_b_out_mild, label: "Out-group Mild", color: out, linestyle: mild}
+      - {column: e_b_out_none, label: "Out-group None", color: out, linestyle: none}
+    output: bias_beliefs_trust_anti_bias.png
+
+  # 9. Per-group Wasserstein-1 distances for each action.
+  - type: line
+    csv: w1_distances_vs_polarization.csv
+    x: polarization_level
+    xlabel: "Polarization Level"
+    ylabel: "Wasserstein-1 Distance"
+    title: "W-1 Distance to Authority's True W (W=0.5)"
+    series:
+      - {column: w1_in_harsh, label: "In-group Harsh", color: in, linestyle: harsh}
+      - {column: w1_in_mild, label: "In-group Mild", color: in, linestyle: mild}
+      - {column: w1_in_none, label: "In-group None", color: in, linestyle: none}
+      - {column: w1_out_harsh, label: "Out-group Harsh", color: out, linestyle: harsh}
+      - {column: w1_out_mild, label: "Out-group Mild", color: out, linestyle: mild}
+      - {column: w1_out_none, label: "Out-group None", color: out, linestyle: none}
+    output: w1_distances_vs_polarization.png
+
+  # 10a. Heatmap (hue-lines): u_comm(Harsh) vs polarization, W as hue.
+  - type: heatmap
+    style: hue_lines
+    csv: u_comm_heatmap_wrongness.csv
+    x: polarization_level
+    hue: auth_w
+    hue_label: "W"
+    value: u_comm_harsh
+    cmap: viridis
+    xlabel: "Polarization Level"
+    ylabel: "Communicative Utility (Harsh)"
+    title: "U_comm(Harsh): W as Hue"
+    output: u_comm_heatmap_harsh_hue.png
+
+  # 10b. Heatmap (imshow): u_comm(Harsh) over the W x polarization grid.
+  - type: heatmap
+    style: imshow
+    csv: u_comm_heatmap_wrongness.csv
+    x: polarization_level
+    y: auth_w
+    value: u_comm_harsh
+    cmap: viridis
+    cbar_label: "U_comm (Harsh)"
+    xlabel: "Polarization Level"
+    ylabel: "Authority's Belief (W)"
+    title: "U_comm(Harsh) Heatmap"
+    output: u_comm_heatmap_harsh_imshow.png
+
+# ADD NEW PLOTS HERE FOLLOWING THE STRUCTURE ABOVE
